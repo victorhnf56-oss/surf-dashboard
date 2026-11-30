@@ -28,6 +28,8 @@ h2{font-size:1.85vmin;font-weight:700;color:var(--mut);text-transform:uppercase;
 .big small{font-size:4vmin;font-weight:600;color:var(--mut);margin-left:.8vmin;letter-spacing:0}
 .sub{font-size:3.4vmin;color:#cfd9e2;margin-top:.4vmin;font-weight:600}
 .arrow{display:inline-block;color:var(--ac)}
+.src{font-size:1.9vmin;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-top:.9vmin}
+.src.ok{color:var(--ac)}
 .gauge{height:.9vmin;background:var(--ln);border-radius:1vmin;margin-top:1.2vmin}
 .gauge i{display:block;height:100%;background:var(--ac);border-radius:1vmin;width:0}
 .fs{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;margin-top:1vmin;border-top:1px solid var(--ln);padding-top:1vmin}
@@ -69,10 +71,10 @@ footer{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;j
  <div class="rc">
   <div class="r rt">
   <div class="card"><div class="hd"><h2>Belle-Île</h2><div class="wt" id="b0W">–</div></div>
-   <div><div class="big" id="b0H">–<small>m</small></div><div class="sub" id="b0S">–</div><div class="gauge"><i id="b0G"></i></div></div>
+   <div><div class="big" id="b0H">–<small>m</small></div><div class="sub" id="b0S">–</div><div class="gauge"><i id="b0G"></i></div><div class="src" id="b0M"></div></div>
    <div class="fs" id="b0F"></div></div>
   <div class="card"><div class="hd"><h2>Noirmoutier</h2><div class="wt" id="b1W">–</div></div>
-   <div><div class="big" id="b1H">–<small>m</small></div><div class="sub" id="b1S">–</div><div class="gauge"><i id="b1G"></i></div></div>
+   <div><div class="big" id="b1H">–<small>m</small></div><div class="sub" id="b1S">–</div><div class="gauge"><i id="b1G"></i></div><div class="src" id="b1M"></div></div>
    <div class="fs" id="b1F"></div></div>
 
   </div>
@@ -84,11 +86,12 @@ footer{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;j
   </div>
  </div>
 </div>
-<footer><span id="credit">Marées : api-maree.fr (CC BY), calculées à partir de composantes harmoniques Ifremer / PREVIMER (CC BY) · Imagerie : Esri, Maxar, Earthstar Geographics</span><span id="status">Chargement…</span></footer>
+<footer><span id="credit">Marées : api-maree.fr (CC BY), calculées à partir de composantes harmoniques Ifremer / PREVIMER (CC BY) · Houle : Candhis / Cerema · Imagerie : Esri, Maxar, Earthstar Geographics</span><span id="status">Chargement…</span></footer>
 </div>
 <script>
 // ---- RÉGLAGES ----
-var BUOYS=[{name:'Belle-Île',lat:47.30,lon:-3.40},{name:'Noirmoutier',lat:47.00,lon:-2.45}]; // points approximatifs
+var BUOYS=[{name:'Belle-Île',camp:'05602',lat:47.30,lon:-3.40},{name:'Noirmoutier',camp:'08505',lat:47.00,lon:-2.45}]; // positions corrigées automatiquement par Candhis
+var CANDHIS_KEY='425b5f68-87f4-4ee7-8fab-57f85b528b50'; // clé API Candhis (Cerema)
 var LAND={lat:47.25,lon:-2.25};    // vent + météo (modèles Météo-France)
 var WIND_UNIT='kn';                // 'kn' = nœuds, 'kmh' = km/h
 var TIDE_KEY='d7c5dde6e8b5c6d0e2371b296acb8825'; // clé gratuite api-maree.fr
@@ -133,20 +136,63 @@ function days3(h){
   out+='<div class="fd"><i>'+JRC[t.getDay()]+'</i><b>'+(mx[dd]<0?'–':r1(mx[dd]))+' m</b><span>'+(pr[dd]==null?'–':Math.round(pr[dd]))+' s</span></div>';}
  return out;
 }
+var MODEL=[null,null],MEAS=[null,null];
+function renderBuoy(k){
+ var m=MEAS[k],c=MODEL[k],h,p,d,t,src,ok=false;
+ if(m){h=m.h;p=m.p;d=m.d!=null?m.d:(c?c.swell_wave_direction:null);t=m.t!=null?m.t:(c?c.sea_surface_temperature:null);src='Mesure · '+m.time;ok=true;}
+ else if(c){h=c.swell_wave_height;p=c.swell_wave_period;d=c.swell_wave_direction;t=c.sea_surface_temperature;src='Prévision modèle';}
+ else return;
+ $('b'+k+'H').innerHTML=r1(h)+'<small>m</small>';
+ $('b'+k+'S').innerHTML=(p==null?'–':Math.round(p))+' s · '+dir(d)+' '+arrow(d);
+ $('b'+k+'W').innerHTML='<span>Eau</span>'+r1(t)+'°C';
+ $('b'+k+'G').style.width=Math.min(100,Math.round((h||0)/3*100))+'%';
+ $('b'+k+'M').textContent=src;$('b'+k+'M').className='src'+(ok?' ok':'');
+ MAPD.sw[k]={h:h,p:p,d:d,t:t};
+ drawMap();
+}
+// ---- Mesures réelles des bouées (Candhis / Cerema) ----
+function getA(url,cb,err){var x=new XMLHttpRequest();x.open('GET',url,true);x.setRequestHeader('Authorization',CANDHIS_KEY);x.onreadystatechange=function(){if(x.readyState!==4)return;if(x.status===200){try{cb(JSON.parse(x.responseText));}catch(e){err(e);}}else err(x.status);};x.send();}
+function ymdU(d){return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate());}
+function num(v){var f=parseFloat(v);return (isNaN(f)||f>=999)?null:f;}
+function colIdx(en,re){var i;for(i=0;i<en.length;i++)if(re.test(en[i]))return i;return -1;}
+function loadBuoys(){
+ var k;
+ for(k=0;k<2;k++)(function(k){
+  var now=new Date(),a=ymdU(new Date(now.getTime()-86400000)),b=ymdU(new Date(now.getTime()+86400000));
+  getA('https://candhis.cerema.fr/API/v1/getCampTR.php?camp='+BUOYS[k].camp+'&dateDeb='+a+'&dateFin='+b,function(j){
+   MEAS[k]=null;
+   if(j.success&&j.results&&j.results.length){
+    var en=j.entete,ih=colIdx(en,/^(H1\/3|Hm0)/),ip=colIdx(en,/^(TH1\/3|T02|T\. au pic)/),id=colIdx(en,/^Dir/),it=colIdx(en,/^Temp/),n,row,h;
+    for(n=j.results.length-1;n>=0;n--){row=j.results[n];h=num(row[ih]);
+     if(h!=null){
+      var dt=row[0].replace(' ','T').split(/[-T:]/),ts=Date.UTC(+dt[0],+dt[1]-1,+dt[2],+dt[3],+dt[4]);
+      if(Date.now()-ts<3*3600000){var l=new Date(ts);MEAS[k]={h:h,p:ip<0?null:num(row[ip]),d:id<0?null:num(row[id]),t:it<0?null:num(row[it]),time:p2(l.getHours())+':'+p2(l.getMinutes())};}
+      break;}}
+   }
+   renderBuoy(k);
+  },function(){MEAS[k]=null;renderBuoy(k);});
+ })(k);
+}
+// positions réelles des houlographes (mémorisées pour ne pas consommer le quota)
+function loadInfos(){
+ var k,changed=0,left=2;
+ function fin(){if(--left===0&&changed){drawMap();loadSea();}}
+ for(k=0;k<2;k++)(function(k){
+  var key='candhis_pos_'+BUOYS[k].camp,v=null;
+  try{v=JSON.parse(localStorage.getItem(key));}catch(e){}
+  if(v&&v.lat){BUOYS[k].lat=v.lat;BUOYS[k].lon=v.lon;changed=1;fin();return;}
+  getA('https://candhis.cerema.fr/API/v1/getCampInfos.php?camp='+BUOYS[k].camp,function(j){
+   if(j.success&&j.results&&j.results[0]){var la=parseFloat(j.results[0][1]),lo=parseFloat(j.results[0][2]);
+    if(!isNaN(la)&&!isNaN(lo)){BUOYS[k].lat=la;BUOYS[k].lon=lo;changed=1;try{localStorage.setItem(key,JSON.stringify({lat:la,lon:lo}));}catch(e){}}}
+   fin();},function(){fin();});
+ })(k);
+}
 function loadSea(){
  get('https://marine-api.open-meteo.com/v1/marine?latitude='+BUOYS[0].lat+','+BUOYS[1].lat+'&longitude='+BUOYS[0].lon+','+BUOYS[1].lon+
   '&current=swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature'+
   '&hourly=swell_wave_height,swell_wave_period&timezone='+TZ+'&forecast_days=4',function(r){
   var k;
-  for(k=0;k<2;k++){
-   var d=r[k],c=d.current;
-   $('b'+k+'H').innerHTML=r1(c.swell_wave_height)+'<small>m</small>';
-   MAPD.sw[k]={h:c.swell_wave_height,p:c.swell_wave_period,d:c.swell_wave_direction,t:c.sea_surface_temperature};
-   $('b'+k+'G').style.width=Math.min(100,Math.round((c.swell_wave_height||0)/3*100))+'%';
-   $('b'+k+'S').innerHTML=Math.round(c.swell_wave_period||0)+' s · '+dir(c.swell_wave_direction)+' '+arrow(c.swell_wave_direction);
-   $('b'+k+'W').innerHTML='<span>Eau</span>'+r1(c.sea_surface_temperature)+'°C';
-   $('b'+k+'F').innerHTML=days3(d.hourly);
-  }
+  for(k=0;k<2;k++){MODEL[k]=r[k].current;$('b'+k+'F').innerHTML=days3(r[k].hourly);renderBuoy(k);}
   drawMap();done();
  },fail);
 }
@@ -265,10 +311,10 @@ function drawMap(){
  $('gDyn').innerHTML=h;
 }
 
-function done(){var d=new Date();$('status').textContent='Mis à jour '+p2(d.getHours())+':'+p2(d.getMinutes())+' · houle : modèle aux points des bouées';}
+function done(){var d=new Date();$('status').textContent='Mis à jour '+p2(d.getHours())+':'+p2(d.getMinutes())+' · houle : mesures Candhis (Cerema), sinon modèle';}
 function fail(){$('status').textContent='Données indisponibles, nouvel essai dans quelques minutes…';}
 function load(){loadSea();loadWx();loadTide();}
-drawBase();drawMap();window.addEventListener('resize',function(){drawBase();drawMap();});load();setInterval(load,REFRESH_MIN*60000);
+drawBase();drawMap();window.addEventListener('resize',function(){drawBase();drawMap();});load();setInterval(load,REFRESH_MIN*60000);loadInfos();loadBuoys();setInterval(loadBuoys,30*60000);
 </script>
 </body>
 </html>
