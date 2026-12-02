@@ -172,13 +172,13 @@ function loadBuoys(){
  for(k=0;k<2;k++)(function(k){
   var now=new Date(),a=ymdU(new Date(now.getTime()-86400000)),b=ymdU(new Date(now.getTime()+86400000));
   getA('getCampTR.php?camp='+BUOYS[k].camp+'&dateDeb='+a+'&dateFin='+b,function(j){
-   MEAS[k]=null;DIAG[k]='pas de mesure';
-   if(j.success&&j.results&&j.results.length){
+   MEAS[k]=null;DIAG[k]='aucune donnée';
+   if(j.success&&j.results&&j.results.length){DIAG[k]='valeurs vides';
     var en=j.entete,ih=colIdx(en,/^(H1\/3|Hm0)/),ip=colIdx(en,/^(TH1\/3|T02|T\. au pic)/),id=colIdx(en,/^Dir/),it=colIdx(en,/^Temp/),n,row,h;
     for(n=j.results.length-1;n>=0;n--){row=j.results[n];h=num(row[ih]);
      if(h!=null){
       var dt=row[0].replace(' ','T').split(/[-T:]/),ts=Date.UTC(+dt[0],+dt[1]-1,+dt[2],+dt[3],+dt[4]);
-      if(Date.now()-ts<3*3600000){var l=new Date(ts);MEAS[k]={h:h,p:ip<0?null:num(row[ip]),d:id<0?null:num(row[id]),t:it<0?null:num(row[it]),time:p2(l.getHours())+':'+p2(l.getMinutes())};DIAG[k]='';}
+      if(Date.now()-ts<6*3600000){var l=new Date(ts);MEAS[k]={h:h,p:ip<0?null:num(row[ip]),d:id<0?null:num(row[id]),t:it<0?null:num(row[it]),time:p2(l.getHours())+':'+p2(l.getMinutes())};DIAG[k]='';}else{var o=new Date(ts);DIAG[k]='ancienne '+p2(o.getDate())+'/'+p2(o.getMonth()+1)+' '+p2(o.getHours())+'h'+p2(o.getMinutes());}
       break;}}
    }
    renderBuoy(k);
@@ -287,7 +287,13 @@ function overlay(){
  }
  return o;
 }
-var MAPZ=0.8,ZX=62,ZY=70,ZT='translate('+ZX+' '+ZY+') scale('+MAPZ+') translate('+(-ZX)+' '+(-ZY)+')',MINX=ZX-(ZX-3)/MAPZ;
+var MAPZ=0.8,ZX=62,ZY=70,MINX=ZX-(ZX-3)/MAPZ;
+function zt(){
+ var q0=xy([BUOYS[0].lon,BUOYS[0].lat]),q1=xy([BUOYS[1].lon,BUOYS[1].lat]),bot=Math.max(q0[1]+33,q1[1]+20),top=Math.min(q0[1],q1[1]);
+ var dy=Math.max(0,ZY+(bot-ZY)*MAPZ-(VH-62));
+ dy=Math.min(dy,Math.max(0,ZY+(top-ZY)*MAPZ-34),MAXDY);
+ return 'translate(0 '+(-dy).toFixed(1)+') translate('+ZX+' '+ZY+') scale('+MAPZ+') translate('+(-ZX)+' '+(-ZY)+')';
+}
 function buoyPin(i,name,below){
  var b=BUOYS[i],q=xy([b.lon,b.lat]),w=MAPD.sw[i],x=q[0],y=q[1],an=below?'start':'end',dx=below?(Math.max(x-6,MINX)-x):-7,y0=below?y+11:y-2;
  var o='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.2" fill="#2dc4f0" stroke="#ffffff" stroke-width="1"/>'+tx(x+dx,y0,name,6.5,'#2dc4f0',an);
@@ -295,7 +301,8 @@ function buoyPin(i,name,below){
  return o;
 }
 function pts(a){var i,r=[];for(i=0;i<a.length;i++){var q=xy(a[i]);r.push(q[0].toFixed(1)+','+q[1].toFixed(1));}return r.join(' ');}
-function fitMap(){var e=$('mapSvg'),w=e.clientWidth,h=e.clientHeight;if(w&&h){var vh=129*h/w;e.setAttribute('viewBox','0 -56 129 '+vh.toFixed(1));return vh;}return 188;}
+var VH=188,MAXDY=40;
+function fitMap(){var e=$('mapSvg'),w=e.clientWidth,h=e.clientHeight;if(w&&h){var vh=129*h/w;VH=vh;e.setAttribute('viewBox','0 -56 129 '+vh.toFixed(1));return vh;}return 188;}
 function drawBase(){
  var vh=fitMap(),L=[MAINLAND,BELLE,NOIR,YEU],i,j,p,land='',halo='',coast='',t='';
  for(i=0;i<L.length;i++){p=pts(L[i]);
@@ -306,8 +313,8 @@ function drawBase(){
   '<filter id="bl" filterUnits="userSpaceOnUse" x="-80" y="-130" width="300" height="420"><feGaussianBlur stdDeviation="3.4"/></filter>'+
   '<filter id="tex" filterUnits="userSpaceOnUse" x="-80" y="-130" width="300" height="420"><feTurbulence type="fractalNoise" baseFrequency=".06 .08" numOctaves="4" seed="11" result="n"/>'+
   '<feColorMatrix in="n" type="matrix" values=".34 0 0 0 .07  0 .30 0 0 .20  0 0 .14 0 .08  0 0 0 0 1" result="c"/><feComposite in="c" in2="SourceGraphic" operator="in"/></filter></defs>';
- h+='<g transform="'+ZT+'"><rect x="-80" y="-130" width="300" height="420" fill="url(#sea)"/><g filter="url(#bl)" opacity=".8">'+halo+'</g><g filter="url(#tex)">'+land+'</g>'+coast;
- var gx0=ZX+(0-ZX)/MAPZ,gx1=ZX+(129-ZX)/MAPZ,gy0=ZY+(-56-ZY)/MAPZ,gy1=ZY+(vh-56-ZY)/MAPZ,x0=Math.floor((OX+gx0*KM)/256),x1=Math.floor((OX+gx1*KM)/256),y0=Math.floor((OY+gy0*KM)/256),y1=Math.floor((OY+gy1*KM)/256),u,z=(256/KM+0.3).toFixed(2);
+ h+='<g id="gZ" transform="'+zt()+'"><rect x="-80" y="-130" width="300" height="420" fill="url(#sea)"/><g filter="url(#bl)" opacity=".8">'+halo+'</g><g filter="url(#tex)">'+land+'</g>'+coast;
+ var gx0=ZX+(0-ZX)/MAPZ,gx1=ZX+(129-ZX)/MAPZ,gy0=ZY+(-56-ZY)/MAPZ,gy1=ZY+(vh-56-ZY+MAXDY)/MAPZ,x0=Math.floor((OX+gx0*KM)/256),x1=Math.floor((OX+gx1*KM)/256),y0=Math.floor((OY+gy0*KM)/256),y1=Math.floor((OY+gy1*KM)/256),u,z=(256/KM+0.3).toFixed(2);
  for(i=x0;i<=x1;i++)for(j=y0;j<=y1;j++){
   u='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/10/'+j+'/'+i;
   t+='<image x="'+((i*256-OX)/KM).toFixed(2)+'" y="'+((j*256-OY)/KM).toFixed(2)+'" width="'+z+'" height="'+z+'" preserveAspectRatio="none" href="'+u+'" xlink:href="'+u+'"/>';}
@@ -315,11 +322,11 @@ function drawBase(){
  $('gBase').innerHTML=h;
 }
 function drawMap(){
- var q=xy([-2.21,47.27]),g,h;
+ var q=xy([-2.21,47.27]),g,h,zz=$('gZ');if(zz)zz.setAttribute('transform',zt());
  g=buoyPin(0,'Belle-Île',true)+buoyPin(1,'Noirmoutier',false)+
   '<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="5.5" fill="none" stroke="#f5a623" stroke-width="1.4"/><circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="2.4" fill="#f5a623"/>'+tx(q[0]-8,q[1]-5,'Saint-Nazaire',6.5,'#f5a623','end');
  h='<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs>'+
-  '<g transform="'+ZT+'">'+g+'</g><rect x="-80" y="-56" width="300" height="74" fill="url(#shade)"/>'+overlay();
+  '<g transform="'+zt()+'">'+g+'</g><rect x="-80" y="-56" width="300" height="74" fill="url(#shade)"/>'+overlay();
  $('gDyn').innerHTML=h;
 }
 
