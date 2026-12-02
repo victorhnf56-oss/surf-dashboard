@@ -289,13 +289,13 @@ function overlay(){
 }
 var MAPZ=0.8,ZX=62,ZY=70,MINX=ZX-(ZX-3)/MAPZ;
 function zt(){
- var q0=xy([BUOYS[0].lon,BUOYS[0].lat]),q1=xy([BUOYS[1].lon,BUOYS[1].lat]),bot=Math.max(q0[1]+33,q1[1]+20),top=Math.min(q0[1],q1[1]);
+ var q0=xy([BUOYS[0].lon,BUOYS[0].lat]),q1=xy([BUOYS[1].lon,BUOYS[1].lat]),bot=Math.max(q0[1]+6,q1[1]+20),top=Math.min(q0[1]-33,q1[1]-6);
  var dy=Math.max(0,ZY+(bot-ZY)*MAPZ-(VH-62));
- dy=Math.min(dy,Math.max(0,ZY+(top-ZY)*MAPZ-34),MAXDY);
+ dy=Math.min(dy,Math.max(0,ZY+(top-ZY)*MAPZ-10),MAXDY);
  return 'translate(0 '+(-dy).toFixed(1)+') translate('+ZX+' '+ZY+') scale('+MAPZ+') translate('+(-ZX)+' '+(-ZY)+')';
 }
 function buoyPin(i,name,below){
- var b=BUOYS[i],q=xy([b.lon,b.lat]),w=MAPD.sw[i],x=q[0],y=q[1],an=below?'start':'end',dx=below?(Math.max(x-6,MINX)-x):-7,y0=below?y+11:y-2;
+ var b=BUOYS[i],q=xy([b.lon,b.lat]),w=MAPD.sw[i],x=q[0],y=q[1],an=below?'start':'end',dx=below?(Math.max(x-6,MINX)-x):-7,y0=below?y-30:y-2;
  var o='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.2" fill="#2dc4f0" stroke="#ffffff" stroke-width="1"/>'+tx(x+dx,y0,name,6.5,'#2dc4f0',an);
  if(w&&w.h!=null)o+=tx(x+dx,y0+8.5,r1(w.h)+' m · '+Math.round(w.p)+' s',8.5,'#fff',an)+tx(x+dx,y0+15,'eau '+r1(w.t)+'°C',5.8,'#9fb0c0',an,600)+tx(x+dx,y0+21.5,w.src||'',5.2,w.ok?'#2dc4f0':'#9fb0c0',an,700);
  return o;
@@ -324,7 +324,7 @@ function drawBase(){
 function drawMap(){
  var q=xy([-2.21,47.27]),g,h,zz=$('gZ');if(zz)zz.setAttribute('transform',zt());
  g=buoyPin(0,'Belle-Île',true)+buoyPin(1,'Noirmoutier',false)+
-  '<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="5.5" fill="none" stroke="#f5a623" stroke-width="1.4"/><circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="2.4" fill="#f5a623"/>'+tx(q[0]-8,q[1]-5,'Saint-Nazaire',6.5,'#f5a623','end');
+  '<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="5.5" fill="none" stroke="#f5a623" stroke-width="1.4"/><circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="2.4" fill="#f5a623"/>';
  h='<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient></defs>'+
   '<g transform="'+zt()+'">'+g+'</g><rect x="-80" y="-56" width="300" height="74" fill="url(#shade)"/>'+overlay();
  $('gDyn').innerHTML=h;
