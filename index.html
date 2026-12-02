@@ -100,8 +100,8 @@ footer{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;j
 <script>
 // ---- RÉGLAGES ----
 var BUOYS=[{name:'Belle-Île',camp:'05602',lat:47.30,lon:-3.40},{name:'Noirmoutier',camp:'08505',lat:47.00,lon:-2.45}]; // positions corrigées automatiquement par Candhis
-var CANDHIS_BASE='https://candhis.cerema.fr/API/v1/'; // à remplacer par l'adresse du relais si besoin
-var CANDHIS_KEY='425b5f68-87f4-4ee7-8fab-57f85b528b50'; // clé API Candhis (laisser vide si le relais la contient)
+var CANDHIS_BASE='https://candhis.victor-hnf56.workers.dev/'; // relais Cloudflare (contient la clé)
+var CANDHIS_KEY='';               // vide : la clé reste dans le relais
 var CANDHIS_MAX=140;               // arrêt des appels Candhis au-delà (limite : 150/jour)
 var LAND={lat:47.25,lon:-2.25};    // vent + météo (modèles Météo-France)
 var WIND_UNIT='kn';                // 'kn' = nœuds, 'kmh' = km/h
